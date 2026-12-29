@@ -1,0 +1,10 @@
+{
+  "name": "202-line-bridge",
+  "image": "mcr.microsoft.com/devcontainers/python:3.12",
+  "forwardPorts": [8765],
+  "portsAttributes": {
+    "8765": { "label": "202 Line radio bridge", "requireLocalPort": false }
+  },
+  "postCreateCommand": "sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg && pip3 install -q -r requirements.txt",
+  "postStartCommand": "nohup python3 bridge.py > bridge.log 2>&1 &"
+}
