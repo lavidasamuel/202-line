@@ -13,11 +13,14 @@ import asyncio
 import base64
 import json
 import os
+import random
 import subprocess
 import sys
 import time
 
 import websockets
+from websockets.datastructures import Headers
+from websockets.http11 import Response
 
 STATION_URL = os.environ.get(
     "STATION_URL", "https://ice1.somafm.com/groovesalad-128-mp3")
@@ -29,6 +32,38 @@ CHUNK = BYTES_PER_SEC
 
 def log(*args):
     print(time.strftime("%H:%M:%S"), *args, flush=True)
+
+
+GIST_RAW = ("https://gist.githubusercontent.com/lavidasamuel/"
+            "2e78eeb6adc6c9b13693deab032eea98/raw")
+POEMS = [
+    ("The Lead Plates of the Rom Printers", f"{GIST_RAW}/lead-plates-mix.mp3"),
+    ("A Wagon of Shoes", f"{GIST_RAW}/wagon-mix.mp3"),
+    ("Deer at the Red Sea", f"{GIST_RAW}/deer-mix.mp3"),
+]
+
+
+def poems_texml():
+    """TeXML that plays every poem back-to-back in a fresh random order,
+    each introduced by the phone system's own <Say> voice (title + poet)."""
+    order = POEMS[:]
+    random.shuffle(order)
+    parts = ['<?xml version="1.0" encoding="UTF-8"?>', "<Response>"]
+    for title, url in order:
+        parts.append(f"<Say>{title}, by Abraham Sutzkever.</Say>")
+        parts.append(f"<Play>{url}</Play>")
+    parts.append("</Response>")
+    log("poems.xml served, order:", [t for t, _ in order])
+    return "\n".join(parts).encode()
+
+
+async def process_request(connection, request):
+    path = request.path.split("?")[0]
+    if path in ("/poems", "/poems.xml"):
+        return Response(200, "OK",
+                        Headers([("Content-Type", "text/xml; charset=utf-8")]),
+                        poems_texml())
+    return None
 
 
 async def handle(ws):
@@ -125,7 +160,8 @@ async def handle(ws):
 
 
 async def main():
-    async with websockets.serve(handle, "127.0.0.1", PORT):
+    async with websockets.serve(handle, "127.0.0.1", PORT,
+                                process_request=process_request):
         log(f"bridge listening on 127.0.0.1:{PORT}, station: {STATION_URL}")
         await asyncio.Future()
 
